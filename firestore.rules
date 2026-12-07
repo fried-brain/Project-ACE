@@ -1,0 +1,407 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNum(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0);
+    }
+
+    function isOptionalInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isValidFormat(fmt) {
+      return fmt in ['YOUTUBE_SHORTS', 'YOUTUBE_LANDSCAPE', 'INSTAGRAM_REELS', 'SQUARE_SOCIAL'];
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidUserWorkspace(data, uid) {
+      return data.userId == uid &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120 &&
+        data.engineState in ['IDLE', 'RUNNING', 'PAUSED', 'STOPPED', 'EMERGENCY_SHUTDOWN'] &&
+        data.dailyBudgetUsd is number && data.dailyBudgetUsd >= 0 && data.dailyBudgetUsd <= 10000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'brandDescription', 1000) &&
+        isOptionalStr(data, 'targetAudience', 500) &&
+        isOptionalStr(data, 'country', 64) &&
+        isOptionalStr(data, 'language', 64) &&
+        isOptionalStr(data, 'timezone', 80) &&
+        isOptionalStr(data, 'primaryNiche', 160) &&
+        isOptionalStr(data, 'secondaryNiches', 400) &&
+        (!( 'preferredFormat' in data ) || isValidFormat(data.preferredFormat)) &&
+        isOptionalInt(data, 'targetDurationSec', 10, 7200) &&
+        isOptionalStr(data, 'voiceStyle', 200) &&
+        isOptionalStr(data, 'visualStyle', 200) &&
+        isOptionalStr(data, 'subtitleStyle', 200) &&
+        isOptionalStr(data, 'scheduleTime', 16) &&
+        (!( 'frequency' in data ) || data.frequency in ['DAILY', 'WEEKLY', 'MANUAL']) &&
+        isOptionalInt(data, 'dailyVideoQuota', 0, 50) &&
+        isOptionalInt(data, 'dailyShortsQuota', 0, 100) &&
+        isOptionalNum(data, 'spentTodayUsd') &&
+        isOptionalNum(data, 'monthlySpentUsd') &&
+        isOptionalBool(data, 'requireScriptApproval') &&
+        isOptionalBool(data, 'requirePublishApproval') &&
+        isOptionalBool(data, 'onboardingComplete') &&
+        isOptionalBool(data, 'killSwitchActive') &&
+        isOptionalStr(data, 'preferredAiProvider', 80) &&
+        isOptionalStr(data, 'preferredVoiceProvider', 80);
+    }
+
+    function isValidIntegrationRecord(data, uid) {
+      return data.userId == uid &&
+        data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 80 &&
+        data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 100 &&
+        data.category in ['AI', 'VOICE', 'IMAGE', 'SOCIAL', 'STAGING'] &&
+        data.status in ['CONNECTED', 'DISCONNECTED', 'ERROR', 'TESTING'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'maskedSuffix', 32) &&
+        isOptionalStr(data, 'capabilities', 400) &&
+        isOptionalNum(data, 'dailyLimitUsd') &&
+        isOptionalNum(data, 'spentTodayUsd') &&
+        isOptionalStr(data, 'lastTestMessage', 400);
+    }
+
+    function isValidWorkflowRun(data, uid) {
+      return data.userId == uid &&
+        data.cycleLabel is string && data.cycleLabel.size() >= 1 && data.cycleLabel.size() <= 120 &&
+        data.currentPhase is int && data.currentPhase >= 1 && data.currentPhase <= 10 &&
+        data.phaseName is string && data.phaseName.size() >= 1 && data.phaseName.size() <= 120 &&
+        data.status in ['RUNNING', 'PAUSED_BUDGET', 'PAUSED_APPROVAL', 'PAUSED_USER', 'COMPLETED', 'FAILED', 'STOPPED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'activeAgent', 100) &&
+        isOptionalNum(data, 'estimatedCostUsd') &&
+        isOptionalNum(data, 'actualCostUsd') &&
+        isOptionalStr(data, 'summary', 2000);
+    }
+
+    function isValidScriptDocument(data, uid) {
+      return data.userId == uid &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 240 &&
+        data.voiceoverNarration is string && data.voiceoverNarration.size() <= 40000 &&
+        isValidFormat(data.format) &&
+        data.factCheckStatus in ['PENDING', 'VERIFIED', 'NEEDS_REVISION'] &&
+        data.approvalStatus in ['DRAFT', 'AWAITING_APPROVAL', 'APPROVED', 'REJECTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'workflowRunId', 128) &&
+        isOptionalStr(data, 'premise', 1000) &&
+        isOptionalStr(data, 'targetAudience', 400) &&
+        isOptionalStr(data, 'openingHook', 1000) &&
+        isOptionalStr(data, 'curiosityGap', 1000) &&
+        isOptionalStr(data, 'introduction', 4000) &&
+        isOptionalStr(data, 'mainNarrative', 30000) &&
+        isOptionalStr(data, 'retentionMechanisms', 2000) &&
+        isOptionalStr(data, 'patternInterrupts', 2000) &&
+        isOptionalStr(data, 'emotionalEngagement', 2000) &&
+        isOptionalStr(data, 'conclusion', 3000) &&
+        isOptionalStr(data, 'cta', 1000) &&
+        isOptionalStr(data, 'visualDirections', 10000) &&
+        isOptionalInt(data, 'estimatedDurationSec', 5, 7200) &&
+        isOptionalStr(data, 'factCheckSummary', 4000);
+    }
+
+    function isValidProductionAsset(data, uid) {
+      return data.userId == uid &&
+        data.scriptId is string && data.scriptId.size() >= 1 && data.scriptId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isValidFormat(data.format) &&
+        data.resolution is string && data.resolution.size() <= 32 &&
+        data.status in ['QUEUED', 'VOICE_READY', 'VISUALS_READY', 'RENDERING', 'QA_PASSED', 'FAILED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'workflowRunId', 128) &&
+        isOptionalStr(data, 'description', 5000) &&
+        isOptionalStr(data, 'hashtags', 1000) &&
+        isOptionalInt(data, 'durationMs', 0, 14400000) &&
+        isOptionalStr(data, 'localVideoPath', 500) &&
+        isOptionalStr(data, 'localAudioPath', 500) &&
+        isOptionalStr(data, 'localThumbnailPath', 500) &&
+        isOptionalBool(data, 'qaPassed') &&
+        isOptionalStr(data, 'qaSummary', 2000);
+    }
+
+    function isValidPublicationRecord(data, uid) {
+      return data.userId == uid &&
+        data.productionId is string && data.productionId.size() >= 1 && data.productionId.size() <= 128 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'TIKTOK', 'FACEBOOK'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128 &&
+        data.status in ['SCHEDULED', 'UPLOADING', 'PUBLISHED', 'MANUAL_EXPORT_READY', 'FAILED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'format', 64) &&
+        isOptionalStr(data, 'publishedUrl', 500) &&
+        isOptionalStr(data, 'platformVideoId', 160) &&
+        (!( 'visibility' in data ) || data.visibility in ['PUBLIC', 'UNLISTED', 'PRIVATE', 'DRAFT']) &&
+        isOptionalStr(data, 'errorDetail', 1000);
+    }
+
+    function isValidAnalyticsSnapshot(data, uid) {
+      return data.userId == uid &&
+        data.publicationId is string && data.publicationId.size() >= 1 && data.publicationId.size() <= 128 &&
+        data.platform is string && data.platform.size() <= 40 &&
+        data.title is string && data.title.size() <= 200 &&
+        data.views is int && data.views >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalNum(data, 'watchTimeMinutes') &&
+        isOptionalNum(data, 'avgViewDurationSec') &&
+        isOptionalNum(data, 'retentionPercent') &&
+        isOptionalNum(data, 'ctrPercent') &&
+        isOptionalInt(data, 'likes', 0, 1000000000) &&
+        isOptionalInt(data, 'comments', 0, 1000000000) &&
+        isOptionalInt(data, 'shares', 0, 1000000000) &&
+        isOptionalInt(data, 'subscribersGained', 0, 1000000000) &&
+        isOptionalInt(data, 'videoAgeHours', 0, 100000) &&
+        ( !('benchmarkDeltaPercent' in data) || data.benchmarkDeltaPercent is number );
+    }
+
+    function isValidLearningInsight(data, uid) {
+      return data.userId == uid &&
+        data.channelKey is string && data.channelKey.size() >= 1 && data.channelKey.size() <= 128 &&
+        data.category in ['HOOK', 'DURATION', 'SCHEDULE', 'THUMBNAIL', 'TOPIC'] &&
+        data.hypothesis is string && data.hypothesis.size() >= 1 && data.hypothesis.size() <= 1000 &&
+        data.experimentStatus in ['OBSERVING', 'VALIDATED', 'REJECTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        isOptionalStr(data, 'evidenceSummary', 2000) &&
+        isOptionalNum(data, 'confidenceScore') &&
+        isOptionalStr(data, 'recommendedAction', 1000);
+    }
+
+    function isValidAuditLogEntry(data, uid) {
+      return data.userId == uid &&
+        data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 80 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 160 &&
+        data.severity in ['INFO', 'WARN', 'CRITICAL'] &&
+        data.detail is string && data.detail.size() <= 2000 &&
+        isOptionalNum(data, 'costUsd') &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Match Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'brandName', 'engineState', 'dailyBudgetUsd', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'brandName', 'brandDescription', 'targetAudience', 'country', 'language', 'timezone',
+          'primaryNiche', 'secondaryNiches', 'preferredFormat', 'targetDurationSec', 'voiceStyle', 'visualStyle',
+          'subtitleStyle', 'scheduleTime', 'frequency', 'dailyVideoQuota', 'dailyShortsQuota', 'dailyBudgetUsd',
+          'spentTodayUsd', 'monthlySpentUsd', 'requireScriptApproval', 'requirePublishApproval', 'onboardingComplete',
+          'engineState', 'killSwitchActive', 'preferredAiProvider', 'preferredVoiceProvider', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserWorkspace(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'brandDescription', 'targetAudience', 'country', 'language', 'timezone',
+          'primaryNiche', 'secondaryNiches', 'preferredFormat', 'targetDurationSec', 'voiceStyle', 'visualStyle',
+          'subtitleStyle', 'scheduleTime', 'frequency', 'dailyVideoQuota', 'dailyShortsQuota', 'dailyBudgetUsd',
+          'spentTodayUsd', 'monthlySpentUsd', 'requireScriptApproval', 'requirePublishApproval', 'onboardingComplete',
+          'engineState', 'killSwitchActive', 'preferredAiProvider', 'preferredVoiceProvider', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /integrations/{providerId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(providerId);
+        allow create: if isOwner(userId) && isValidId(providerId) &&
+          incoming().keys().hasAll(['userId', 'providerId', 'providerName', 'category', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'providerId', 'providerName', 'category', 'status', 'maskedSuffix',
+            'capabilities', 'dailyLimitUsd', 'spentTodayUsd', 'lastTestMessage', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidIntegrationRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(providerId) &&
+          isValidIntegrationRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'providerName', 'category', 'status', 'maskedSuffix', 'capabilities',
+            'dailyLimitUsd', 'spentTodayUsd', 'lastTestMessage', 'updatedAt'
+          ]);
+      }
+
+      match /workflows/{runId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(runId);
+        allow create: if isOwner(userId) && isValidId(runId) &&
+          incoming().keys().hasAll(['userId', 'cycleLabel', 'currentPhase', 'phaseName', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'cycleLabel', 'currentPhase', 'phaseName', 'activeAgent',
+            'status', 'estimatedCostUsd', 'actualCostUsd', 'summary', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidWorkflowRun(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(runId) &&
+          isValidWorkflowRun(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentPhase', 'phaseName', 'activeAgent', 'status',
+            'estimatedCostUsd', 'actualCostUsd', 'summary', 'updatedAt'
+          ]);
+      }
+
+      match /scripts/{scriptId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(scriptId);
+        allow create: if isOwner(userId) && isValidId(scriptId) &&
+          incoming().keys().hasAll(['userId', 'topic', 'voiceoverNarration', 'format', 'factCheckStatus', 'approvalStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'workflowRunId', 'topic', 'premise', 'targetAudience', 'openingHook', 'curiosityGap',
+            'introduction', 'mainNarrative', 'retentionMechanisms', 'patternInterrupts', 'emotionalEngagement',
+            'conclusion', 'cta', 'visualDirections', 'voiceoverNarration', 'estimatedDurationSec', 'format',
+            'factCheckStatus', 'factCheckSummary', 'approvalStatus', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidScriptDocument(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(scriptId) &&
+          isValidScriptDocument(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'topic', 'premise', 'targetAudience', 'openingHook', 'curiosityGap',
+            'introduction', 'mainNarrative', 'retentionMechanisms', 'patternInterrupts', 'emotionalEngagement',
+            'conclusion', 'cta', 'visualDirections', 'voiceoverNarration', 'estimatedDurationSec', 'format',
+            'factCheckStatus', 'factCheckSummary', 'approvalStatus', 'updatedAt'
+          ]);
+      }
+
+      match /productions/{productionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(productionId);
+        allow create: if isOwner(userId) && isValidId(productionId) &&
+          incoming().keys().hasAll(['userId', 'scriptId', 'title', 'format', 'resolution', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'scriptId', 'workflowRunId', 'title', 'description', 'hashtags', 'format',
+            'resolution', 'durationMs', 'localVideoPath', 'localAudioPath', 'localThumbnailPath',
+            'qaPassed', 'qaSummary', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidProductionAsset(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(productionId) &&
+          isValidProductionAsset(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'hashtags', 'durationMs', 'localVideoPath',
+            'localAudioPath', 'localThumbnailPath', 'qaPassed', 'qaSummary', 'status', 'updatedAt'
+          ]);
+      }
+
+      match /publications/{publicationId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(publicationId);
+        allow create: if isOwner(userId) && isValidId(publicationId) &&
+          incoming().keys().hasAll(['userId', 'productionId', 'platform', 'title', 'idempotencyKey', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'productionId', 'platform', 'format', 'title', 'publishedUrl',
+            'platformVideoId', 'visibility', 'idempotencyKey', 'status', 'errorDetail', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidPublicationRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(publicationId) &&
+          isValidPublicationRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().idempotencyKey == existing().idempotencyKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'publishedUrl', 'platformVideoId', 'visibility', 'status', 'errorDetail', 'updatedAt'
+          ]);
+      }
+
+      match /analytics/{snapshotId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(snapshotId);
+        allow create: if isOwner(userId) && isValidId(snapshotId) &&
+          incoming().keys().hasAll(['userId', 'publicationId', 'platform', 'title', 'views', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'publicationId', 'platform', 'title', 'views', 'watchTimeMinutes', 'avgViewDurationSec',
+            'retentionPercent', 'ctrPercent', 'likes', 'comments', 'shares', 'subscribersGained',
+            'videoAgeHours', 'benchmarkDeltaPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAnalyticsSnapshot(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(snapshotId) &&
+          isValidAnalyticsSnapshot(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'views', 'watchTimeMinutes', 'avgViewDurationSec', 'retentionPercent', 'ctrPercent',
+            'likes', 'comments', 'shares', 'subscribersGained', 'videoAgeHours', 'benchmarkDeltaPercent', 'updatedAt'
+          ]);
+      }
+
+      match /learning_memory/{insightId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(insightId);
+        allow create: if isOwner(userId) && isValidId(insightId) &&
+          incoming().keys().hasAll(['userId', 'channelKey', 'category', 'hypothesis', 'experimentStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'channelKey', 'category', 'hypothesis', 'evidenceSummary',
+            'confidenceScore', 'experimentStatus', 'recommendedAction', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidLearningInsight(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(insightId) &&
+          isValidLearningInsight(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'evidenceSummary', 'confidenceScore', 'experimentStatus', 'recommendedAction', 'updatedAt'
+          ]);
+      }
+
+      match /audit_logs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'agentId', 'action', 'severity', 'detail', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'agentId', 'action', 'severity', 'detail', 'costUsd', 'createdAt']) &&
+          isValidAuditLogEntry(incoming(), userId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

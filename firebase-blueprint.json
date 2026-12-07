@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Tenant brand profile, content configuration, production preferences, automation schedule, and budget governance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the tenant owner" },
+        "brandName": { "type": "string", "description": "Channel or brand display name" },
+        "brandDescription": { "type": "string", "description": "Channel positioning and mission" },
+        "targetAudience": { "type": "string", "description": "Target viewer persona and demographics" },
+        "country": { "type": "string", "description": "Primary country code" },
+        "language": { "type": "string", "description": "Preferred content language" },
+        "timezone": { "type": "string", "description": "IANA timezone ID" },
+        "primaryNiche": { "type": "string", "description": "Primary content niche" },
+        "secondaryNiches": { "type": "string", "description": "Comma-separated secondary niches" },
+        "preferredFormat": { "type": "string", "enum": ["YOUTUBE_SHORTS", "YOUTUBE_LANDSCAPE", "INSTAGRAM_REELS", "SQUARE_SOCIAL"] },
+        "targetDurationSec": { "type": "integer", "description": "Target video length in seconds" },
+        "voiceStyle": { "type": "string", "description": "Preferred voice persona and pacing" },
+        "visualStyle": { "type": "string", "description": "Preferred visual aesthetic" },
+        "subtitleStyle": { "type": "string", "description": "Subtitle rendering style" },
+        "scheduleTime": { "type": "string", "description": "HH:mm 24h wake-up schedule" },
+        "frequency": { "type": "string", "enum": ["DAILY", "WEEKLY", "MANUAL"] },
+        "dailyVideoQuota": { "type": "integer", "description": "Target long-form videos per day" },
+        "dailyShortsQuota": { "type": "integer", "description": "Target Shorts/Reels per day" },
+        "dailyBudgetUsd": { "type": "number", "description": "Customer-configured hard daily API spend cap" },
+        "spentTodayUsd": { "type": "number", "description": "Tracked API expenditure today" },
+        "monthlySpentUsd": { "type": "number", "description": "Tracked monthly API expenditure" },
+        "requireScriptApproval": { "type": "boolean" },
+        "requirePublishApproval": { "type": "boolean" },
+        "onboardingComplete": { "type": "boolean" },
+        "engineState": { "type": "string", "enum": ["IDLE", "RUNNING", "PAUSED", "STOPPED", "EMERGENCY_SHUTDOWN"] },
+        "killSwitchActive": { "type": "boolean" },
+        "preferredAiProvider": { "type": "string", "description": "Selected primary LLM provider" },
+        "preferredVoiceProvider": { "type": "string", "description": "Selected primary voice provider" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "brandName", "engineState", "dailyBudgetUsd", "createdAt", "updatedAt"]
+    },
+    "IntegrationRecord": {
+      "title": "IntegrationRecord",
+      "description": "Non-secret status metadata for customer-owned API and social platform integrations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "category": { "type": "string", "enum": ["AI", "VOICE", "IMAGE", "SOCIAL", "STAGING"] },
+        "status": { "type": "string", "enum": ["CONNECTED", "DISCONNECTED", "ERROR", "TESTING"] },
+        "maskedSuffix": { "type": "string" },
+        "capabilities": { "type": "string" },
+        "dailyLimitUsd": { "type": "number" },
+        "spentTodayUsd": { "type": "number" },
+        "lastTestMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "providerId", "providerName", "category", "status", "createdAt", "updatedAt"]
+    },
+    "WorkflowRun": {
+      "title": "WorkflowRun",
+      "description": "Recoverable 10-phase autonomous workflow execution record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cycleLabel": { "type": "string" },
+        "currentPhase": { "type": "integer" },
+        "phaseName": { "type": "string" },
+        "activeAgent": { "type": "string" },
+        "status": { "type": "string", "enum": ["RUNNING", "PAUSED_BUDGET", "PAUSED_APPROVAL", "PAUSED_USER", "COMPLETED", "FAILED", "STOPPED"] },
+        "estimatedCostUsd": { "type": "number" },
+        "actualCostUsd": { "type": "number" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cycleLabel", "currentPhase", "phaseName", "status", "createdAt", "updatedAt"]
+    },
+    "ScriptDocument": {
+      "title": "ScriptDocument",
+      "description": "14-component retention-optimized script with fact-checking status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workflowRunId": { "type": "string" },
+        "topic": { "type": "string" },
+        "premise": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "openingHook": { "type": "string" },
+        "curiosityGap": { "type": "string" },
+        "introduction": { "type": "string" },
+        "mainNarrative": { "type": "string" },
+        "retentionMechanisms": { "type": "string" },
+        "patternInterrupts": { "type": "string" },
+        "emotionalEngagement": { "type": "string" },
+        "conclusion": { "type": "string" },
+        "cta": { "type": "string" },
+        "visualDirections": { "type": "string" },
+        "voiceoverNarration": { "type": "string" },
+        "estimatedDurationSec": { "type": "integer" },
+        "format": { "type": "string", "enum": ["YOUTUBE_SHORTS", "YOUTUBE_LANDSCAPE", "INSTAGRAM_REELS", "SQUARE_SOCIAL"] },
+        "factCheckStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "NEEDS_REVISION"] },
+        "factCheckSummary": { "type": "string" },
+        "approvalStatus": { "type": "string", "enum": ["DRAFT", "AWAITING_APPROVAL", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topic", "voiceoverNarration", "format", "factCheckStatus", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "ProductionAsset": {
+      "title": "ProductionAsset",
+      "description": "Storyboard, voiceover, visual provenance, and Media3 render output record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "scriptId": { "type": "string" },
+        "workflowRunId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "hashtags": { "type": "string" },
+        "format": { "type": "string", "enum": ["YOUTUBE_SHORTS", "YOUTUBE_LANDSCAPE", "INSTAGRAM_REELS", "SQUARE_SOCIAL"] },
+        "resolution": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "localVideoPath": { "type": "string" },
+        "localAudioPath": { "type": "string" },
+        "localThumbnailPath": { "type": "string" },
+        "qaPassed": { "type": "boolean" },
+        "qaSummary": { "type": "string" },
+        "status": { "type": "string", "enum": ["QUEUED", "VOICE_READY", "VISUALS_READY", "RENDERING", "QA_PASSED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "scriptId", "title", "format", "resolution", "status", "createdAt", "updatedAt"]
+    },
+    "PublicationRecord": {
+      "title": "PublicationRecord",
+      "description": "Published or queued social media upload record with duplicate guard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productionId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "TIKTOK", "FACEBOOK"] },
+        "format": { "type": "string" },
+        "title": { "type": "string" },
+        "publishedUrl": { "type": "string" },
+        "platformVideoId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "UNLISTED", "PRIVATE", "DRAFT"] },
+        "idempotencyKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["SCHEDULED", "UPLOADING", "PUBLISHED", "MANUAL_EXPORT_READY", "FAILED"] },
+        "errorDetail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productionId", "platform", "title", "idempotencyKey", "status", "createdAt", "updatedAt"]
+    },
+    "AnalyticsSnapshot": {
+      "title": "AnalyticsSnapshot",
+      "description": "Post-publication measured performance metrics normalized by video age.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "publicationId": { "type": "string" },
+        "platform": { "type": "string" },
+        "title": { "type": "string" },
+        "views": { "type": "integer" },
+        "watchTimeMinutes": { "type": "number" },
+        "avgViewDurationSec": { "type": "number" },
+        "retentionPercent": { "type": "number" },
+        "ctrPercent": { "type": "number" },
+        "likes": { "type": "integer" },
+        "comments": { "type": "integer" },
+        "shares": { "type": "integer" },
+        "subscribersGained": { "type": "integer" },
+        "videoAgeHours": { "type": "integer" },
+        "benchmarkDeltaPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "publicationId", "platform", "title", "views", "createdAt", "updatedAt"]
+    },
+    "LearningInsight": {
+      "title": "LearningInsight",
+      "description": "Channel-isolated self-improvement hypothesis and validated strategy adjustment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "channelKey": { "type": "string" },
+        "category": { "type": "string", "enum": ["HOOK", "DURATION", "SCHEDULE", "THUMBNAIL", "TOPIC"] },
+        "hypothesis": { "type": "string" },
+        "evidenceSummary": { "type": "string" },
+        "confidenceScore": { "type": "number" },
+        "experimentStatus": { "type": "string", "enum": ["OBSERVING", "VALIDATED", "REJECTED"] },
+        "recommendedAction": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelKey", "category", "hypothesis", "experimentStatus", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable operational and security audit log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "action": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARN", "CRITICAL"] },
+        "detail": { "type": "string" },
+        "costUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "agentId", "action", "severity", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Tenant workspace profile and automation configuration"
+    },
+    "/users/{userId}/integrations/{providerId}": {
+      "schema": { "$ref": "#/entities/IntegrationRecord" },
+      "description": "Customer-owned provider integration metadata"
+    },
+    "/users/{userId}/workflows/{runId}": {
+      "schema": { "$ref": "#/entities/WorkflowRun" },
+      "description": "Autonomous workflow run state"
+    },
+    "/users/{userId}/scripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/ScriptDocument" },
+      "description": "Generated and fact-checked production scripts"
+    },
+    "/users/{userId}/productions/{productionId}": {
+      "schema": { "$ref": "#/entities/ProductionAsset" },
+      "description": "Video production pipeline and Media3 export records"
+    },
+    "/users/{userId}/publications/{publicationId}": {
+      "schema": { "$ref": "#/entities/PublicationRecord" },
+      "description": "Published social media distribution records"
+    },
+    "/users/{userId}/analytics/{snapshotId}": {
+      "schema": { "$ref": "#/entities/AnalyticsSnapshot" },
+      "description": "Post-publication channel analytics snapshots"
+    },
+    "/users/{userId}/learning_memory/{insightId}": {
+      "schema": { "$ref": "#/entities/LearningInsight" },
+      "description": "Per-channel self-improvement memory"
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable agent and security audit log"
+    }
+  }
+}
